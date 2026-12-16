@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Scan Hewan AR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  :root{--ink:#0f2a33;--sea:#2f7f8c;--foam:#e9f1ee;--sun:#f2c14e;}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--ink);overflow:hidden}
+  #start{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:center;padding:28px 26px;
+    background:linear-gradient(170deg,#12353f 0%,#0f2a33 60%,#0b1f26 100%);color:var(--foam)}
+  #start h1{font-size:2.1rem;line-height:1.1;margin:0 0 10px;letter-spacing:-.02em}
+  #start p.lead{margin:0 0 26px;font-size:1.05rem;line-height:1.5;color:#b9d2d0;max-width:30em}
+  #start ol{margin:0 0 30px;padding-left:1.2em;line-height:1.7;color:var(--foam);max-width:30em}
+  button{font:inherit;cursor:pointer;border:0}
+  #go{background:var(--sun);color:var(--ink);font-weight:700;font-size:1.15rem;padding:16px 22px;border-radius:14px;max-width:22em}
+  #go:focus-visible,.chip:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  #warn{display:none;margin-top:18px;padding:12px 14px;border-radius:10px;background:#5a2b22;color:#ffd9cf;max-width:30em;line-height:1.45}
+  #hud{display:none}
+  #hint{position:fixed;left:0;right:0;top:max(14px,env(safe-area-inset-top));z-index:10;text-align:center;pointer-events:none}
+  #hint span{display:inline-block;background:rgba(15,42,51,.82);color:var(--foam);padding:9px 16px;border-radius:999px;font-size:.95rem}
+  #panel{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--foam);color:var(--ink);
+    border-radius:22px 22px 0 0;padding:18px 20px calc(18px + env(safe-area-inset-bottom));
+    transform:translateY(105%);transition:transform .25s ease;max-height:55vh;overflow:auto;box-shadow:0 -6px 24px rgba(0,0,0,.25)}
+  #panel.show{transform:none}
+  #panel h2{margin:0;font-size:1.5rem;letter-spacing:-.01em}
+  #panel .latin{margin:2px 0 10px;font-style:italic;color:var(--sea)}
+  #panel dl{margin:0 0 10px;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:.95rem;line-height:1.4}
+  #panel dt{font-weight:700}
+  #panel dd{margin:0}
+  #panel .fact{margin:0 0 12px;padding:10px 12px;border-left:4px solid var(--sun);background:#fff;font-size:.95rem;line-height:1.45}
+  #chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{background:#fff;border:2px solid var(--sea);color:var(--ink);padding:8px 14px;border-radius:999px;font-size:.9rem}
+  .chip[aria-pressed="true"]{background:var(--sea);color:#fff}
+  #load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;background:rgba(15,42,51,.85);color:var(--foam);padding:10px 16px;border-radius:12px;display:none}
+  @media (prefers-reduced-motion:reduce){#panel{transition:none}}
+</style>
+</head>
+<body>
+
+<div id="start">
+  <h1>Hewan Air dan Rawa<br>dalam AR</h1>
+  <p class="lead">Arahkan kamera ke kartu hewan, lalu hewan 3D bergerak muncul di atasnya.</p>
+  <ol>
+    <li>Siapkan kartu hiu, buaya, atau katak (cetak atau tampilkan di layar lain).</li>
+    <li>Tekan <b>Mulai scan</b> dan izinkan kamera.</li>
+    <li>Arahkan kamera ke kartu, jaga jarak sekitar 20 sampai 40 cm.</li>
+  </ol>
+  <button id="go">Mulai scan</button>
+  <div id="warn"></div>
+</div>
+
+<div id="hud">
+  <div id="hint"><span id="hintText">Arahkan kamera ke kartu hewan</span></div>
+  <div id="load">Memuat model...</div>
+  <section id="panel" aria-live="polite">
+    <h2 id="pName"></h2>
+    <p class="latin" id="pLatin"></p>
+    <dl>
+      <dt>Habitat</dt><dd id="pHab"></dd>
+      <dt>Makanan</dt><dd id="pFood"></dd>
+      <dt>Ukuran</dt><dd id="pSize"></dd>
+    </dl>
+    <p class="fact" id="pFact"></p>
+    <div id="chips"></div>
+  </section>
+</div>
+
+<script src="https://aframe.io/releases/1.3.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/n5ro/aframe-extras@6.1.1/dist/aframe-extras.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/AR-js-org/AR.js@3.4.5/aframe/build/aframe-ar.js"></script>
+
+<script>
+/* Data hewan: nama file marker/model harus sama dengan yang ada di repositori */
+const ANIMALS = {
+  shark: {
+    name: "Hiu Putih Besar", latin: "Carcharodon carcharias",
+    hab: "Laut beriklim sedang dan hangat", food: "Ikan besar, anjing laut, singa laut", size: "Umumnya 4 sampai 5 meter",
+    fact: "Giginya bergerigi tajam dan terus diganti baru sepanjang hidupnya.",
+    clips: [["WS_Swim_Cruise_Loop","Berenang"],["WS_Swim_Fast_Loop","Berenang cepat"],["WS_Attack_Bite","Menggigit"],["WS_Attack_Breach","Melompat"]]
+  },
+  croc: {
+    name: "Buaya", latin: "Crocodylia (model bergaya kartun)",
+    hab: "Sungai, rawa, dan danau", food: "Ikan, burung, dan mamalia", size: "Bergantung jenis, ada yang lebih dari 5 meter",
+    fact: "Kerabat buaya sudah hidup sejak zaman dinosaurus, dan gigitannya sangat kuat.",
+    clips: [["Crocodile-Idle_Idle","Diam"],["Crocodile-NormalBreath_NormalBreath","Bernapas"],["Crocodile-Yawning_Yawning","Menguap"],["Crocodile-Running_Running","Berlari"],["Crocodile-Bite_Bite","Menggigit"],["Crocodile-TailWhip_TailWhip","Kibas ekor"]]
+  },
+  frog: {
+    name: "Katak Pohon Schlegel", latin: "Zhangixalus schlegelii",
+    hab: "Hutan, sawah, dan tepi kolam di Jepang", food: "Serangga kecil", size: "Sekitar 4 sampai 6 cm",
+    fact: "Jari-jarinya punya bantalan perekat sehingga pandai memanjat pohon.",
+    clips: []
+  }
+};
+const DEFAULT_CLIP = {shark:"WS_Swim_Cruise_Loop", croc:"Crocodile-Idle_Idle", frog:"Animation"};
+
+/* Menyesuaikan ukuran model agar pas di atas kartu (kartu = 1 satuan) */
+AFRAME.registerComponent("fit-model", {
+  schema: {size: {default: 0.9}},
+  init() {
+    this.el.addEventListener("model-loaded", () => {
+      const obj = this.el.getObject3D("mesh");
+      if (!obj) return;
+      const box = new THREE.Box3().setFromObject(obj);
+      const size = box.getSize(new THREE.Vector3());
+      const c = box.getCenter(new THREE.Vector3());
+      const s = this.data.size / Math.max(size.x, size.z, 0.0001);
+      this.el.object3D.scale.setScalar(s);
+      this.el.object3D.position.set(-c.x * s, -box.min.y * s, -c.z * s);
+      document.getElementById("load").style.display = "none";
+    });
+  }
+});
+
+const $ = id => document.getElementById(id);
+let current = null;
+
+function showPanel(key) {
+  const a = ANIMALS[key];
+  current = key;
+  $("pName").textContent = a.name;
+  $("pLatin").textContent = a.latin;
+  $("pHab").textContent = a.hab;
+  $("pFood").textContent = a.food;
+  $("pSize").textContent = a.size;
+  $("pFact").textContent = a.fact;
+  const chips = $("chips");
+  chips.innerHTML = "";
+  a.clips.forEach(([clip, label], i) => {
+    const b = document.createElement("button");
+    b.className = "chip"; b.textContent = label;
+    b.setAttribute("aria-pressed", i === 0 ? "true" : "false");
+    b.addEventListener("click", () => {
+      document.getElementById("m-" + key + "-model").setAttribute("animation-mixer", {clip: clip, crossFadeDuration: 0.3});
+      [...chips.children].forEach(x => x.setAttribute("aria-pressed", "false"));
+      b.setAttribute("aria-pressed", "true");
+    });
+    chips.appendChild(b);
+  });
+  $("panel").classList.add("show");
+  $("hint").style.display = "none";
+}
+function hidePanel(key) {
+  if (current !== key) return;
+  current = null;
+  $("panel").classList.remove("show");
+  $("hint").style.display = "";
+}
+
+function buildScene() {
+  const markers = Object.keys(ANIMALS).map(k => `
+    <a-marker id="m-${k}" type="pattern" url="markers/${k}.patt" smooth="true" smoothCount="10" smoothTolerance="0.01" smoothThreshold="5">
+      <a-entity id="m-${k}-model" gltf-model="models/${k}.glb" fit-model="size: 0.9"
+        animation-mixer="clip: ${DEFAULT_CLIP[k]}"></a-entity>
+    </a-marker>`).join("");
+  const scene = document.createElement("div");
+  scene.innerHTML = `
+    <a-scene vr-mode-ui="enabled: false" renderer="logarithmicDepthBuffer: true; alpha: true; antialias: true"
+      arjs="trackingMethod: best; sourceType: webcam; debugUIEnabled: false; detectionMode: mono; patternRatio: 0.5">
+      <a-entity light="type: ambient; intensity: 1.1"></a-entity>
+      <a-entity light="type: directional; intensity: 0.9" position="1 3 2"></a-entity>
+      ${markers}
+      <a-entity camera></a-entity>
+    </a-scene>`;
+  document.body.appendChild(scene.firstElementChild);
+  Object.keys(ANIMALS).forEach(k => {
+    const m = $("m-" + k);
+    m.addEventListener("markerFound", () => showPanel(k));
+    m.addEventListener("markerLost", () => hidePanel(k));
+  });
+}
+
+$("go").addEventListener("click", () => {
+  const warn = $("warn");
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    warn.style.display = "block";
+    warn.textContent = "Kamera tidak bisa dipakai di sini. Salin alamat halaman ini lalu buka di Chrome (Android) atau Safari (iPhone), dan pastikan alamatnya diawali https://.";
+    return;
+  }
+  $("start").style.display = "none";
+  $("hud").style.display = "block";
+  $("load").style.display = "block";
+  buildScene();
+  setTimeout(() => { $("load").style.display = "none"; }, 15000);
+});
+</script>
+</body>
+</html>
