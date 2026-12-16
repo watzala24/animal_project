@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jelajah Hewan AR: Hiu, Buaya, Katak</title>
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+<style>
+:root{--bg:#0b1d2a;--card:#12303f;--ink:#eaf6f2;--mute:#9ec1bd;--acc:#3ddc97;--acc2:#ffd166}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+header{padding:18px 16px 6px;text-align:center}
+header h1{margin:0;font-size:1.4rem}
+header p{margin:4px 0 0;color:var(--mute);font-size:.9rem}
+.tabs{display:flex;gap:8px;justify-content:center;padding:12px 12px 4px;flex-wrap:wrap}
+.tab{border:2px solid transparent;background:var(--card);color:var(--ink);padding:10px 18px;border-radius:999px;font-size:1rem;cursor:pointer}
+.tab[aria-selected=true]{border-color:var(--acc);background:#17425a}
+main{max-width:980px;margin:0 auto;padding:8px 12px 28px;display:grid;gap:14px;grid-template-columns:1fr}
+@media(min-width:820px){main{grid-template-columns:1.4fr 1fr}}
+.stage{background:radial-gradient(circle at 50% 30%,#1c4a63,#0e2736);border-radius:18px;overflow:hidden;position:relative}
+model-viewer{width:100%;height:56vh;min-height:320px;--poster-color:transparent}
+.ar-btn{position:absolute;right:12px;bottom:12px;background:var(--acc);color:#05261a;border:0;border-radius:12px;padding:12px 16px;font-weight:700;font-size:1rem;cursor:pointer}
+.loading{position:absolute;left:0;right:0;top:0;height:4px;background:var(--acc);transform-origin:left;transform:scaleX(0)}
+.info{background:var(--card);border-radius:18px;padding:16px}
+.info h2{margin:0 0 2px;font-size:1.4rem}
+.latin{color:var(--acc2);font-style:italic;margin:0 0 12px;font-size:.95rem}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:.95rem}
+dt{color:var(--mute)} dd{margin:0}
+.fact{margin-top:12px;padding:10px 12px;background:#0e2736;border-left:4px solid var(--acc2);border-radius:8px;font-size:.95rem}
+.anims{margin-top:14px}
+.anims h3{margin:0 0 8px;font-size:.9rem;color:var(--mute);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:#0e2736;color:var(--ink);border:1px solid #2b5a73;border-radius:999px;padding:7px 12px;font-size:.85rem;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--acc);color:#05261a;border-color:var(--acc);font-weight:700}
+.row{display:flex;gap:8px;margin-top:12px}
+.row button{flex:1;background:#0e2736;color:var(--ink);border:1px solid #2b5a73;border-radius:10px;padding:10px;cursor:pointer}
+.tip{grid-column:1/-1;color:var(--mute);font-size:.82rem;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>Jelajah Hewan AR</h1>
+  <p>Pilih hewan, putar modelnya, lalu tekan “Lihat di AR-mu”</p>
+</header>
+<div class="tabs" role="tablist" id="tabs"></div>
+<main>
+  <section class="stage">
+    <model-viewer id="mv" camera-controls touch-action="pan-y" autoplay shadow-intensity="1" shadow-softness="1"
+      environment-image="neutral" exposure="1.1" interaction-prompt="auto"
+      ar ar-modes="scene-viewer webxr quick-look" ar-placement="floor" ar-scale="auto" alt="Model 3D hewan">
+      <button slot="ar-button" class="ar-btn">📱 Lihat di AR-mu</button>
+      <div class="loading" slot="progress-bar" id="bar"></div>
+    </model-viewer>
+  </section>
+  <section class="info" id="info"></section>
+  <p class="tip">Seret untuk memutar, cubit untuk memperbesar. Tombol AR muncul di ponsel yang mendukung.</p>
+</main>
+<script>
+const ANIMALS = [
+  {id:"shark", name:"Hiu Putih Besar", latin:"Carcharodon carcharias", src:"models/shark.glb",
+   habitat:"Laut lepas dan perairan pantai", food:"Anjing laut, singa laut, ikan besar", size:"Betina dewasa sekitar 4–5 m",
+   fact:"Hiu putih dapat mencium setetes darah dari jarak sangat jauh dan terus berenang agar bisa bernapas.",
+   labels:{WS_Swim_Cruise_Loop:"Berenang santai",WS_Swim_Cruise_MouthClosed_Loop:"Berenang (mulut tertutup)",WS_Swim_Fast_Loop:"Berenang cepat",WS_Turn_Left_Loop:"Belok kiri",WS_Glide_Descend_Loop:"Meluncur turun",WS_Attack_Bite:"Menggigit",WS_Attack_Breach:"Melompat ke permukaan",WS_Display_Hunch:"Pose mengancam",WS_Surface_SpyHop:"Mengintip di permukaan"},
+   def:"WS_Swim_Cruise_Loop"},
+  {id:"croc", name:"Buaya", latin:"Crocodylia", src:"models/croc.glb",
+   habitat:"Sungai, rawa, danau, dan muara", food:"Ikan, burung, mamalia air dan darat", size:"Sekitar 2–3 m pada model ini",
+   fact:"Buaya adalah reptil yang berdarah dingin, sehingga sering berjemur di tepi sungai untuk menghangatkan tubuh.",
+   labels:{"Crocodile-Idle_Idle":"Diam","Crocodile-NormalBreath_NormalBreath":"Bernapas","Crocodile-HeavyBreathe_HeavyBreathe":"Napas berat","Crocodile-Yawning_Yawning":"Menguap","Crocodile-SleepLoop_SleepLoop":"Tidur","Crocodile-GetUp_GetUp":"Bangun","Crocodile-Running_Running":"Berlari","Crocodile-Bite_Bite":"Menggigit","Crocodile-Attack_Attack":"Menyerang","Crocodile-TailWhip_TailWhip":"Mengibas ekor","Crocodile-Bounce_Bounce":"Melompat","Crocodile-Die_Die":"Tumbang"},
+   hide:["Crocodile-Tpose_Tpose","Crocodile_Take 001","Crocodile_C4D_Animation_Take"], def:"Crocodile-Idle_Idle"},
+  {id:"frog", name:"Katak Pohon Schlegel", latin:"Zhangixalus schlegelii", src:"models/frog.glb",
+   habitat:"Sawah, kolam, dan pepohonan dekat air", food:"Serangga kecil", size:"Sekitar 5–8 cm",
+   fact:"Katak bernapas juga lewat kulitnya yang lembap, dan jari-jarinya berbantalan perekat untuk memanjat.",
+   labels:{Animation:"Animasi katak"}, def:"Animation"}
+];
+const mv=document.getElementById('mv'), tabs=document.getElementById('tabs'), info=document.getElementById('info');
+let current=null;
+function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+ANIMALS.forEach(a=>{
+  const b=document.createElement('button');b.className='tab';b.role='tab';b.textContent=a.name.split(' ')[0]===('Hiu')?'🦈 Hiu':a.id==='croc'?'🐊 Buaya':'🐸 Katak';
+  b.onclick=()=>select(a);a.btn=b;tabs.appendChild(b);
+});
+function select(a){
+  current=a;
+  ANIMALS.forEach(x=>x.btn.setAttribute('aria-selected',x===a));
+  mv.setAttribute('src',a.src);mv.setAttribute('alt','Model 3D '+a.name);
+  mv.removeAttribute('animation-name');
+  info.innerHTML=`<h2>${esc(a.name)}</h2><p class="latin">${esc(a.latin)}</p>
+  <dl><dt>Habitat</dt><dd>${esc(a.habitat)}</dd><dt>Makanan</dt><dd>${esc(a.food)}</dd><dt>Ukuran</dt><dd>${esc(a.size)}</dd></dl>
+  <div class="fact"><b>Tahukah kamu?</b> ${esc(a.fact)}</div>
+  <div class="anims"><h3>Gerakan</h3><div class="chips" id="chips"></div></div>
+  <div class="row"><button id="pp">⏯ Jeda / Putar</button><button id="rot">🔄 Putar otomatis</button></div>`;
+  document.getElementById('pp').onclick=()=>mv.paused?mv.play():mv.pause();
+  document.getElementById('rot').onclick=()=>mv.hasAttribute('auto-rotate')?mv.removeAttribute('auto-rotate'):mv.setAttribute('auto-rotate','');
+}
+mv.addEventListener('load',()=>{
+  const a=current;if(!a)return;
+  const avail=mv.availableAnimations||[];
+  const names=avail.filter(n=>!(a.hide||[]).includes(n));
+  const chips=document.getElementById('chips');chips.innerHTML='';
+  const start=names.includes(a.def)?a.def:names[0];
+  names.forEach(n=>{
+    const c=document.createElement('button');c.className='chip';c.textContent=a.labels[n]||n;
+    c.setAttribute('aria-pressed',n===start);
+    c.onclick=()=>{mv.animationName=n;mv.play();chips.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===c))};
+    chips.appendChild(c);
+  });
+  if(start){mv.animationName=start;mv.play()}
+});
+mv.addEventListener('progress',e=>{document.getElementById('bar').style.transform=`scaleX(${e.detail.totalProgress})`});
+select(ANIMALS[0]);
+</script>
+</body>
+</html>
