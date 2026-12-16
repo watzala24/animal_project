@@ -54,6 +54,7 @@
 
 <div id="hud">
   <div id="hint"><span id="hintText">Arahkan kamera ke kartu hewan</span></div>
+  <div id="dbg" style="position:fixed;left:8px;top:60px;z-index:11;color:#fff;font:12px monospace;background:rgba(0,0,0,.5);padding:4px 6px;border-radius:6px;pointer-events:none">kamera: menunggu</div>
   <div id="load">Memuat model...</div>
   <section id="panel" aria-live="polite">
     <h2 id="pName"></h2>
@@ -158,13 +159,16 @@ function buildScene() {
   const scene = document.createElement("div");
   scene.innerHTML = `
     <a-scene vr-mode-ui="enabled: false" renderer="logarithmicDepthBuffer: true; alpha: true; antialias: true"
-      arjs="trackingMethod: best; sourceType: webcam; debugUIEnabled: false; detectionMode: mono; patternRatio: 0.5">
+      arjs="trackingMethod: best; sourceType: webcam; debugUIEnabled: false; detectionMode: mono; patternRatio: 0.5; maxDetectionRate: 30; canvasWidth: 640; canvasHeight: 480">
       <a-entity light="type: ambient; intensity: 1.1"></a-entity>
       <a-entity light="type: directional; intensity: 0.9" position="1 3 2"></a-entity>
       ${markers}
+      <a-marker id="m-hiro" preset="hiro"><a-box position="0 0.5 0" scale="1 1 1" color="#f2c14e"></a-box></a-marker>
       <a-entity camera></a-entity>
     </a-scene>`;
   document.body.appendChild(scene.firstElementChild);
+  const hiro = $("m-hiro");
+  hiro.addEventListener("markerFound", () => { $("hintText").textContent = "Tes: marker Hiro terdeteksi, AR.js jalan"; $("hint").style.display = ""; });
   Object.keys(ANIMALS).forEach(k => {
     const m = $("m-" + k);
     m.addEventListener("markerFound", () => showPanel(k));
@@ -184,6 +188,9 @@ $("go").addEventListener("click", () => {
   $("load").style.display = "block";
   buildScene();
   setTimeout(() => { $("load").style.display = "none"; }, 15000);
+  window.addEventListener("camera-init", () => { $("dbg").textContent = "kamera: aktif"; });
+  window.addEventListener("camera-error", e => { $("dbg").textContent = "kamera: GAGAL"; });
+  const t = setInterval(() => { if (document.querySelector("video")) { $("dbg").textContent = "kamera: aktif"; clearInterval(t);} }, 500);
 });
 </script>
 </body>
